@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Net Worth">
+<meta name="theme-color" content="#0f1115">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon.png">
+<title>Net Worth</title>
+<style>
+:root{--bg:#0f1115;--card:#171a21;--line:#252a33;--text:#f2f4f7;--mute:#8b94a3;--green:#34d399;--red:#f87171;--accent:#34d399}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--bg);color:var(--text);font:16px/1.4 -apple-system,BlinkMacSystemFont,"SF Pro Text",system-ui,sans-serif}
+body{padding:env(safe-area-inset-top) 0 calc(96px + env(safe-area-inset-bottom))}
+.wrap{max-width:560px;margin:0 auto;padding:0 16px}
+header{display:flex;justify-content:space-between;align-items:center;padding:14px 0 0}
+header .t{font-size:13px;color:var(--mute);letter-spacing:.04em;text-transform:uppercase}
+.icon{background:none;border:0;color:var(--mute);font-size:20px;padding:8px;cursor:pointer}
+.hero{padding:6px 0 4px}
+.nw{font-size:44px;font-weight:700;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+.delta{font-size:15px;font-variant-numeric:tabular-nums}
+.pos{color:var(--green)}.neg{color:var(--red)}.mute{color:var(--mute)}
+.chart{margin:10px 0 4px;height:150px}
+.chart svg{width:100%;height:100%;display:block}
+.ranges{display:flex;gap:6px;justify-content:center;margin-bottom:8px}
+.ranges button{background:none;border:0;color:var(--mute);font-size:13px;font-weight:600;padding:6px 12px;border-radius:14px;cursor:pointer}
+.ranges button.on{background:var(--card);color:var(--text)}
+.empty{height:100%;display:flex;align-items:center;justify-content:center;color:var(--mute);font-size:14px;text-align:center;padding:0 24px}
+.summary{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:8px 0 18px}
+.summary div{background:var(--card);border-radius:14px;padding:12px 14px}
+.summary small{display:block;color:var(--mute);font-size:12px;text-transform:uppercase;letter-spacing:.04em}
+.summary b{font-size:19px;font-variant-numeric:tabular-nums}
+.group{margin-bottom:18px}
+.gh{display:flex;justify-content:space-between;padding:0 4px 6px;color:var(--mute);font-size:13px;text-transform:uppercase;letter-spacing:.04em}
+.rows{background:var(--card);border-radius:14px;overflow:hidden}
+.row{display:flex;justify-content:space-between;align-items:center;padding:13px 14px;border-top:1px solid var(--line);cursor:pointer}
+.row:first-child{border-top:0}
+.row:active{background:#1d212a}
+.row .n{font-weight:500}.row .s{font-size:12px;color:var(--mute)}
+.row .v{font-variant-numeric:tabular-nums;font-weight:600;text-align:right}
+.none{padding:14px;color:var(--mute);font-size:14px}
+.fab{position:fixed;right:20px;bottom:calc(20px + env(safe-area-inset-bottom));background:var(--accent);color:#06241a;border:0;border-radius:28px;height:56px;padding:0 22px;font-size:16px;font-weight:700;box-shadow:0 6px 20px #0008;cursor:pointer}
+.fab.alt{right:auto;left:20px;background:var(--card);color:var(--text);box-shadow:0 6px 20px #0006}
+.scrim{position:fixed;inset:0;background:#0009;display:none;z-index:10}
+.sheet{position:fixed;left:0;right:0;bottom:0;z-index:11;background:#1b1f27;border-radius:20px 20px 0 0;padding:18px 16px calc(18px + env(safe-area-inset-bottom));max-height:88vh;overflow:auto;transform:translateY(105%);transition:transform .22s ease;max-width:560px;margin:0 auto}
+.open .sheet{transform:none}.open .scrim{display:block}
+.sheet h2{margin:0 0 14px;font-size:18px}
+label{display:block;font-size:12px;color:var(--mute);text-transform:uppercase;letter-spacing:.04em;margin:12px 0 5px}
+input,select{width:100%;background:var(--bg);color:var(--text);border:1px solid var(--line);border-radius:10px;padding:12px;font-size:16px;font-family:inherit}
+.btns{display:flex;gap:10px;margin-top:18px}
+.btn{flex:1;border:0;border-radius:12px;padding:14px;font-size:16px;font-weight:600;cursor:pointer;background:var(--line);color:var(--text)}
+.btn.pri{background:var(--accent);color:#06241a}.btn.del{background:#3a1f22;color:var(--red);flex:0 0 auto}
+.ci{display:flex;align-items:center;gap:10px;margin-top:10px}
+.ci span{flex:1;min-width:0}.ci small{display:block;color:var(--mute);font-size:12px}.ci input{width:140px;text-align:right}
+.note{font-size:13px;color:var(--mute);margin-top:12px}
+.hist{margin-top:14px;font-size:13px;color:var(--mute)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header><span class="t">Net worth</span><span><button class="icon" id="eye" title="Hide balances">👁</button><button class="icon" id="gear" title="Backup &amp; settings">⚙︎</button></span></header>
+  <div class="hero"><div class="nw" id="nw"></div><div class="delta" id="delta"></div></div>
+  <div class="chart" id="chart"></div>
+  <div class="ranges" id="ranges"></div>
+  <div class="summary"><div><small>Assets</small><b id="sa"></b></div><div><small>Liabilities</small><b id="sl"></b></div></div>
+  <div id="groups"></div>
+  <p class="note" id="foot"></p>
+</div>
+<button class="fab alt" id="checkin">Check-in</button>
+<button class="fab" id="add">+ Account</button>
+<div id="modal"><div class="scrim" id="scrim"></div><div class="sheet" id="sheet"></div></div>
+
+<script>
+const KEY='networth.v1';
+const TYPES=[['cash','Cash'],['investment','Investments'],['asset','Real assets'],['other','Other assets'],['debt','Liabilities']];
+const $=id=>document.getElementById(id);
+const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
+const uid=()=>Math.random().toString(36).slice(2,9);
+let S=load(); let range='6M';
+
+function load(){
+  try{const s=JSON.parse(localStorage.getItem(KEY));if(s&&s.accounts)return s}catch(e){}
+  return {hide:false,lastBackup:null,snaps:{},accounts:[
+    {id:uid(),name:'Brokerage',inst:'Charles Schwab',type:'investment',value:0,updated:null},
+    {id:uid(),name:'Checking',inst:'Chase',type:'cash',value:0,updated:null},
+    {id:uid(),name:'Savings',inst:'Chase',type:'cash',value:0,updated:null}]};
+}
+function save(){localStorage.setItem(KEY,JSON.stringify(S))}
+function totals(by){let a=0,l=0;for(const x of S.accounts){const v=by?(by[x.id]||0):x.value;x.type==='debt'?l+=v:a+=v}return{a,l,nw:a-l}}
+function snapshot(){const t=totals(),by={};S.accounts.forEach(x=>by[x.id]=x.value);S.snaps[today()]={nw:t.nw,a:t.a,l:t.l,by}}
+function commit(){snapshot();save();render()}
+
+const fmt=(v,full)=>S.hide?'••••••':(v<0?'−':'')+'$'+Math.abs(v).toLocaleString('en-US',{minimumFractionDigits:full?2:0,maximumFractionDigits:full?2:0});
+const sgn=v=>(v>0?'+':v<0?'−':'')+fmt(Math.abs(v));
+
+function series(){
+  const days=Object.keys(S.snaps).sort();
+  const cut={ '1M':30,'6M':182,'1Y':365,'All':1e5}[range];
+  const c=new Date();c.setDate(c.getDate()-cut);const cs=c.toISOString().slice(0,10);
+  let pts=days.filter(d=>d>=cs).map(d=>[d,S.snaps[d].nw]);
+  if(pts.length<2&&days.length>=2)pts=days.slice(-2).map(d=>[d,S.snaps[d].nw]);
+  return pts;
+}
+function chart(){
+  const pts=series(),el=$('chart');
+  if(pts.length<2){el.innerHTML='<div class="empty">Your trend line appears after you update values on two different days.</div>';return}
+  const W=360,H=150,p=6,t=pts.map(x=>new Date(x[0]).getTime()),t0=t[0],t1=t[t.length-1]||t0+1;
+  const ys=pts.map(x=>x[1]),mn=Math.min(...ys),mx=Math.max(...ys),pad=(mx-mn||Math.abs(mx)||1)*.15;
+  const lo=mn-pad,hi=mx+pad;
+  const X=i=>p+(t1===t0?0:(t[i]-t0)/(t1-t0))*(W-2*p),Y=v=>H-p-(v-lo)/(hi-lo)*(H-2*p);
+  const d=pts.map((x,i)=>(i?'L':'M')+X(i).toFixed(1)+' '+Y(x[1]).toFixed(1)).join('');
+  const up=ys[ys.length-1]>=ys[0],col=up?'#34d399':'#f87171';
+  el.innerHTML=`<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none"><defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${col}" stop-opacity=".28"/><stop offset="1" stop-color="${col}" stop-opacity="0"/></linearGradient></defs><path d="${d}L${X(pts.length-1)} ${H}L${X(0)} ${H}Z" fill="url(#g)"/><path d="${d}" fill="none" stroke="${col}" stroke-width="2.5" stroke-linejoin="round" vector-effect="non-scaling-stroke"/></svg>`;
+}
+function delta(){
+  const days=Object.keys(S.snaps).sort(),t=today();
+  if(days.length<2){$('delta').innerHTML='<span class="mute">Update balances over time to see change</span>';return}
+  const c=new Date();c.setDate(c.getDate()-30);const cs=c.toISOString().slice(0,10);
+  const prior=days.filter(d=>d<=cs).pop()||days.filter(d=>d<t)[0]||days[0];
+  const diff=S.snaps[days[days.length-1]].nw-S.snaps[prior].nw,base=S.snaps[prior].nw;
+  const pct=base?diff/Math.abs(base)*100:0;
+  $('delta').innerHTML=`<span class="${diff>=0?'pos':'neg'}">${sgn(diff)}${S.hide?'':' ('+(pct>=0?'+':'')+pct.toFixed(1)+'%)'}</span> <span class="mute">since ${new Date(prior+'T00:00').toLocaleDateString('en-US',{month:'short',day:'numeric'})}</span>`;
+}
+function render(){
+  const t=totals();
+  $('nw').textContent=fmt(t.nw);$('sa').textContent=fmt(t.a);$('sl').textContent=fmt(t.l);
+  $('eye').style.opacity=S.hide?.4:1;
+  $('ranges').innerHTML=['1M','6M','1Y','All'].map(r=>`<button class="${r===range?'on':''}" data-r="${r}">${r}</button>`).join('');
+  $('ranges').querySelectorAll('button').forEach(b=>b.onclick=()=>{range=b.dataset.r;render()});
+  chart();delta();
+  $('groups').innerHTML=TYPES.map(([k,label])=>{
+    const xs=S.accounts.filter(a=>a.type===k);if(!xs.length&&k!=='cash'&&k!=='investment')return'';
+    const sub=xs.reduce((s,a)=>s+a.value,0);
+    return `<div class="group"><div class="gh"><span>${label}</span><span>${fmt(sub)}</span></div><div class="rows">${xs.length?xs.map(a=>`<div class="row" data-id="${a.id}"><div><div class="n">${esc(a.name)}</div><div class="s">${esc(a.inst||'Manual')}${a.updated?' · '+a.updated.slice(5).replace('-','/'):''}</div></div><div class="v ${k==='debt'?'neg':''}">${k==='debt'?'−':''}${fmt(a.value)}</div></div>`).join(''):'<div class="none">Nothing here yet</div>'}</div></div>`}).join('');
+  document.querySelectorAll('.row').forEach(r=>r.onclick=()=>editSheet(r.dataset.id));
+  $('foot').textContent=S.lastBackup?'Last backup: '+new Date(S.lastBackup).toLocaleDateString():'Data is stored only on this device. Export a backup in ⚙︎.';
+}
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+
+function open(html){$('sheet').innerHTML=html;$('modal').className='open'}
+function close(){$('modal').className=''}
+$('scrim').onclick=close;
+const typeOpts=sel=>TYPES.map(([k,l])=>`<option value="${k}" ${k===sel?'selected':''}>${l}</option>`).join('');
+const num=v=>{const n=parseFloat(String(v).replace(/[^0-9.\-]/g,''));return isNaN(n)?0:n};
+
+function editSheet(id){
+  const a=id?S.accounts.find(x=>x.id===id):{name:'',inst:'',type:'cash',value:0};
+  const hist=id?Object.keys(S.snaps).sort().slice(-5).reverse().filter(d=>S.snaps[d].by[id]!==undefined).map(d=>`${d.slice(5).replace('-','/')}: ${fmt(S.snaps[d].by[id],true)}`).join(' · '):'';
+  open(`<h2>${id?'Edit account':'New account'}</h2>
+  <label>Name</label><input id="f_name" value="${esc(a.name)}" placeholder="e.g. Roth IRA">
+  <label>Institution</label><input id="f_inst" value="${esc(a.inst||'')}" placeholder="e.g. Charles Schwab">
+  <label>Type</label><select id="f_type">${typeOpts(a.type)}</select>
+  <label>Current value ($)</label><input id="f_val" inputmode="decimal" value="${a.value||''}" placeholder="0">
+  ${hist?`<div class="hist">Recent: ${hist}</div>`:''}
+  <div class="btns">${id?'<button class="btn del" id="f_del">Delete</button>':''}<button class="btn" id="f_x">Cancel</button><button class="btn pri" id="f_ok">Save</button></div>`);
+  $('f_x').onclick=close;
+  if(id)$('f_del').onclick=()=>{if(confirm('Delete '+a.name+'?')){S.accounts=S.accounts.filter(x=>x.id!==id);commit();close()}};
+  $('f_ok').onclick=()=>{
+    const name=$('f_name').value.trim();if(!name){$('f_name').focus();return}
+    const v=Math.abs(num($('f_val').value)),o={name,inst:$('f_inst').value.trim(),type:$('f_type').value,value:v};
+    if(id){if(a.value!==v)o.updated=today();Object.assign(a,o)}
+    else S.accounts.push({id:uid(),...o,updated:today()});
+    commit();close()};
+  if(!id)setTimeout(()=>$('f_name').focus(),250);
+}
+$('add').onclick=()=>editSheet();
+
+$('checkin').onclick=()=>{
+  open(`<h2>Check-in</h2><div class="mute" style="font-size:13px">Update whatever changed. Leave the rest.</div>`+
+  TYPES.map(([k,l])=>S.accounts.filter(a=>a.type===k).map(a=>`<div class="ci"><span>${esc(a.name)}<small>${esc(a.inst||'Manual')} · ${l}</small></span><input data-id="${a.id}" inputmode="decimal" value="${a.value||''}" placeholder="0"></div>`).join('')).join('')+
+  `<div class="btns"><button class="btn" id="c_x">Cancel</button><button class="btn pri" id="c_ok">Save all</button></div>`);
+  $('c_x').onclick=close;
+  $('c_ok').onclick=()=>{$('sheet').querySelectorAll('input[data-id]').forEach(i=>{const a=S.accounts.find(x=>x.id===i.dataset.id),v=Math.abs(num(i.value));if(a.value!==v){a.value=v;a.updated=today()}});commit();close()};
+};
+
+$('eye').onclick=()=>{S.hide=!S.hide;save();render()};
+
+$('gear').onclick=()=>{
+  open(`<h2>Backup &amp; settings</h2>
+  <div class="note" style="margin-top:0">Everything lives only on this device. Export a file now and then (save it to Files / iCloud Drive) so you can restore it if the app data is ever cleared.</div>
+  <div class="btns"><button class="btn pri" id="s_exp">Export backup</button><button class="btn" id="s_imp">Import</button></div>
+  <input type="file" id="s_file" accept="application/json,.json" style="display:none">
+  <div class="btns"><button class="btn del" id="s_wipe" style="flex:1">Erase all data</button><button class="btn" id="s_x">Close</button></div>`);
+  $('s_x').onclick=close;
+  $('s_exp').onclick=async()=>{
+    S.lastBackup=Date.now();save();render();
+    const name='networth-backup-'+today()+'.json',blob=new Blob([JSON.stringify(S,null,2)],{type:'application/json'}),file=new File([blob],name,{type:'application/json'});
+    try{if(navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file]});return}}catch(e){if(e.name==='AbortError')return}
+    const u=URL.createObjectURL(blob),a=document.createElement('a');a.href=u;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(u),2000)};
+  $('s_imp').onclick=()=>$('s_file').click();
+  $('s_file').onchange=async e=>{
+    try{const d=JSON.parse(await e.target.files[0].text());if(!Array.isArray(d.accounts))throw 0;
+      if(confirm('Replace current data with this backup?')){S=d;S.snaps=S.snaps||{};save();render();close()}}
+    catch{alert('That file is not a valid backup.')}};
+  $('s_wipe').onclick=()=>{if(confirm('Erase ALL data on this device? Export a backup first.')&&confirm('Really erase everything?')){localStorage.removeItem(KEY);S=load();render();close()}};
+};
+
+if(navigator.storage&&navigator.storage.persist)navigator.storage.persist();
+if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))navigator.serviceWorker.register('sw.js');
+render();
+</script>
+</body>
+</html>
