@@ -22,6 +22,7 @@ header .t{font-size:13px;color:var(--mute);letter-spacing:.04em;text-transform:u
 .icon{background:none;border:0;color:var(--mute);font-size:20px;padding:8px;cursor:pointer}
 .hero{padding:6px 0 4px}
 .nw{font-size:44px;font-weight:700;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+.cents{font-size:26px;color:var(--mute);font-weight:600}
 .delta{font-size:15px;font-variant-numeric:tabular-nums}
 .pos{color:var(--green)}.neg{color:var(--red)}.mute{color:var(--mute)}
 .chart{margin:10px 0 4px;height:150px}
@@ -76,25 +77,34 @@ input,select{width:100%;background:var(--bg);color:var(--text);border:1px solid 
 
 <script>
 const KEY='networth.v1';
-const TYPES=[['cash','Cash'],['investment','Investments'],['asset','Real assets'],['other','Other assets'],['debt','Liabilities']];
+const TYPES=[['cash','Cash'],['investment','Investments'],['asset','Real assets'],['other','Other assets'],['credit','Credit cards'],['debt','Loans & other debt']];
+const isDebt=t=>t==='credit'||t==='debt';
+const r2=n=>Math.round((n+Number.EPSILON)*100)/100;
 const $=id=>document.getElementById(id);
 const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
 const uid=()=>Math.random().toString(36).slice(2,9);
 let S=load(); let range='6M';
 
 function load(){
-  try{const s=JSON.parse(localStorage.getItem(KEY));if(s&&s.accounts)return s}catch(e){}
-  return {hide:false,lastBackup:null,snaps:{},accounts:[
+  try{const s=JSON.parse(localStorage.getItem(KEY));if(s&&s.accounts){migrate(s);return s}}catch(e){}
+  return {v:2,hide:false,lastBackup:null,snaps:{},accounts:[
     {id:uid(),name:'Brokerage',inst:'Charles Schwab',type:'investment',value:0,updated:null},
     {id:uid(),name:'Checking',inst:'Chase',type:'cash',value:0,updated:null},
     {id:uid(),name:'Savings',inst:'Chase',type:'cash',value:0,updated:null}]};
 }
+function migrate(s){
+  if(s.v>=2)return;
+  // v2: liabilities are stored as negative numbers
+  s.accounts.forEach(a=>{if(isDebt(a.type)&&a.value>0)a.value=-a.value});
+  Object.values(s.snaps||{}).forEach(sn=>{if(!sn.by)return;s.accounts.forEach(a=>{if(isDebt(a.type)&&sn.by[a.id]>0)sn.by[a.id]=-sn.by[a.id]})});
+  s.v=2;localStorage.setItem(KEY,JSON.stringify(s));
+}
 function save(){localStorage.setItem(KEY,JSON.stringify(S))}
-function totals(by){let a=0,l=0;for(const x of S.accounts){const v=by?(by[x.id]||0):x.value;x.type==='debt'?l+=v:a+=v}return{a,l,nw:a-l}}
+function totals(by){let a=0,l=0;for(const x of S.accounts){const v=by?(by[x.id]||0):x.value;isDebt(x.type)?l-=v:a+=v}a=r2(a);l=r2(l);return{a,l,nw:r2(a-l)}}
 function snapshot(){const t=totals(),by={};S.accounts.forEach(x=>by[x.id]=x.value);S.snaps[today()]={nw:t.nw,a:t.a,l:t.l,by}}
 function commit(){snapshot();save();render()}
 
-const fmt=(v,full)=>S.hide?'••••••':(v<0?'−':'')+'$'+Math.abs(v).toLocaleString('en-US',{minimumFractionDigits:full?2:0,maximumFractionDigits:full?2:0});
+const fmt=v=>S.hide?'••••••':(v<0?'−':'')+'$'+Math.abs(v).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
 const sgn=v=>(v>0?'+':v<0?'−':'')+fmt(Math.abs(v));
 
 function series(){
@@ -127,15 +137,16 @@ function delta(){
 }
 function render(){
   const t=totals();
-  $('nw').textContent=fmt(t.nw);$('sa').textContent=fmt(t.a);$('sl').textContent=fmt(t.l);
+  {const f=fmt(t.nw),i=f.lastIndexOf('.');$('nw').innerHTML=S.hide||i<0?f:f.slice(0,i)+'<span class="cents">'+f.slice(i)+'</span>'}
+  $('sa').textContent=fmt(t.a);$('sl').textContent=fmt(-t.l);
   $('eye').style.opacity=S.hide?.4:1;
   $('ranges').innerHTML=['1M','6M','1Y','All'].map(r=>`<button class="${r===range?'on':''}" data-r="${r}">${r}</button>`).join('');
   $('ranges').querySelectorAll('button').forEach(b=>b.onclick=()=>{range=b.dataset.r;render()});
   chart();delta();
   $('groups').innerHTML=TYPES.map(([k,label])=>{
-    const xs=S.accounts.filter(a=>a.type===k);if(!xs.length&&k!=='cash'&&k!=='investment')return'';
-    const sub=xs.reduce((s,a)=>s+a.value,0);
-    return `<div class="group"><div class="gh"><span>${label}</span><span>${fmt(sub)}</span></div><div class="rows">${xs.length?xs.map(a=>`<div class="row" data-id="${a.id}"><div><div class="n">${esc(a.name)}</div><div class="s">${esc(a.inst||'Manual')}${a.updated?' · '+a.updated.slice(5).replace('-','/'):''}</div></div><div class="v ${k==='debt'?'neg':''}">${k==='debt'?'−':''}${fmt(a.value)}</div></div>`).join(''):'<div class="none">Nothing here yet</div>'}</div></div>`}).join('');
+    const xs=S.accounts.filter(a=>a.type===k);if(!xs.length&&k!=='cash'&&k!=='investment'&&k!=='credit')return'';
+    const sub=r2(xs.reduce((s,a)=>s+a.value,0));
+    return `<div class="group"><div class="gh"><span>${label}</span><span>${fmt(sub)}</span></div><div class="rows">${xs.length?xs.map(a=>`<div class="row" data-id="${a.id}"><div><div class="n">${esc(a.name)}</div><div class="s">${esc(a.inst||'Manual')}${a.updated?' · '+a.updated.slice(5).replace('-','/'):''}</div></div><div class="v ${a.value<0?'neg':''}">${fmt(a.value)}</div></div>`).join(''):'<div class="none">Nothing here yet</div>'}</div></div>`}).join('');
   document.querySelectorAll('.row').forEach(r=>r.onclick=()=>editSheet(r.dataset.id));
   $('foot').textContent=S.lastBackup?'Last backup: '+new Date(S.lastBackup).toLocaleDateString():'Data is stored only on this device. Export a backup in ⚙︎.';
 }
@@ -145,23 +156,28 @@ function open(html){$('sheet').innerHTML=html;$('modal').className='open'}
 function close(){$('modal').className=''}
 $('scrim').onclick=close;
 const typeOpts=sel=>TYPES.map(([k,l])=>`<option value="${k}" ${k===sel?'selected':''}>${l}</option>`).join('');
-const num=v=>{const n=parseFloat(String(v).replace(/[^0-9.\-]/g,''));return isNaN(n)?0:n};
+const num=v=>{const n=parseFloat(String(v).replace(/[^0-9.\-]/g,''));return isNaN(n)?0:r2(n)};
+// Liabilities: whatever sign you type, it is saved as money owed (negative). Other accounts keep their sign (overdrafts allowed).
+const toStored=(type,v)=>isDebt(type)?-Math.abs(v):v;
+const toInput=(type,v)=>isDebt(type)?Math.abs(v):v;
 
 function editSheet(id){
   const a=id?S.accounts.find(x=>x.id===id):{name:'',inst:'',type:'cash',value:0};
-  const hist=id?Object.keys(S.snaps).sort().slice(-5).reverse().filter(d=>S.snaps[d].by[id]!==undefined).map(d=>`${d.slice(5).replace('-','/')}: ${fmt(S.snaps[d].by[id],true)}`).join(' · '):'';
+  const valLabel=t=>isDebt(t)?'Balance owed ($) — saved as a negative':'Current value ($)';
+  const hist=id?Object.keys(S.snaps).sort().slice(-5).reverse().filter(d=>S.snaps[d].by[id]!==undefined).map(d=>`${d.slice(5).replace('-','/')}: ${fmt(S.snaps[d].by[id])}`).join(' · '):'';
   open(`<h2>${id?'Edit account':'New account'}</h2>
   <label>Name</label><input id="f_name" value="${esc(a.name)}" placeholder="e.g. Roth IRA">
   <label>Institution</label><input id="f_inst" value="${esc(a.inst||'')}" placeholder="e.g. Charles Schwab">
   <label>Type</label><select id="f_type">${typeOpts(a.type)}</select>
-  <label>Current value ($)</label><input id="f_val" inputmode="decimal" value="${a.value||''}" placeholder="0">
+  <label id="f_vl">${valLabel(a.type)}</label><input id="f_val" inputmode="decimal" value="${toInput(a.type,a.value)||''}" placeholder="0.00">
   ${hist?`<div class="hist">Recent: ${hist}</div>`:''}
   <div class="btns">${id?'<button class="btn del" id="f_del">Delete</button>':''}<button class="btn" id="f_x">Cancel</button><button class="btn pri" id="f_ok">Save</button></div>`);
   $('f_x').onclick=close;
+  $('f_type').onchange=()=>{$('f_vl').textContent=valLabel($('f_type').value)};
   if(id)$('f_del').onclick=()=>{if(confirm('Delete '+a.name+'?')){S.accounts=S.accounts.filter(x=>x.id!==id);commit();close()}};
   $('f_ok').onclick=()=>{
     const name=$('f_name').value.trim();if(!name){$('f_name').focus();return}
-    const v=Math.abs(num($('f_val').value)),o={name,inst:$('f_inst').value.trim(),type:$('f_type').value,value:v};
+    const type=$('f_type').value,v=toStored(type,num($('f_val').value)),o={name,inst:$('f_inst').value.trim(),type,value:v};
     if(id){if(a.value!==v)o.updated=today();Object.assign(a,o)}
     else S.accounts.push({id:uid(),...o,updated:today()});
     commit();close()};
@@ -171,10 +187,10 @@ $('add').onclick=()=>editSheet();
 
 $('checkin').onclick=()=>{
   open(`<h2>Check-in</h2><div class="mute" style="font-size:13px">Update whatever changed. Leave the rest.</div>`+
-  TYPES.map(([k,l])=>S.accounts.filter(a=>a.type===k).map(a=>`<div class="ci"><span>${esc(a.name)}<small>${esc(a.inst||'Manual')} · ${l}</small></span><input data-id="${a.id}" inputmode="decimal" value="${a.value||''}" placeholder="0"></div>`).join('')).join('')+
+  TYPES.map(([k,l])=>S.accounts.filter(a=>a.type===k).map(a=>`<div class="ci"><span>${esc(a.name)}<small>${esc(a.inst||'Manual')} · ${l}${isDebt(a.type)?' · owed':''}</small></span><input data-id="${a.id}" inputmode="decimal" value="${toInput(a.type,a.value)||''}" placeholder="0.00"></div>`).join('')).join('')+
   `<div class="btns"><button class="btn" id="c_x">Cancel</button><button class="btn pri" id="c_ok">Save all</button></div>`);
   $('c_x').onclick=close;
-  $('c_ok').onclick=()=>{$('sheet').querySelectorAll('input[data-id]').forEach(i=>{const a=S.accounts.find(x=>x.id===i.dataset.id),v=Math.abs(num(i.value));if(a.value!==v){a.value=v;a.updated=today()}});commit();close()};
+  $('c_ok').onclick=()=>{$('sheet').querySelectorAll('input[data-id]').forEach(i=>{const a=S.accounts.find(x=>x.id===i.dataset.id),v=toStored(a.type,num(i.value));if(a.value!==v){a.value=v;a.updated=today()}});commit();close()};
 };
 
 $('eye').onclick=()=>{S.hide=!S.hide;save();render()};
