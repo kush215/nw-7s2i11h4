@@ -77,6 +77,7 @@ input,select{width:100%;background:var(--bg);color:var(--text);border:1px solid 
 
 <script>
 const KEY='networth.v1';
+const APP_VERSION='2.1';
 const TYPES=[['cash','Cash'],['investment','Investments'],['asset','Real assets'],['other','Other assets'],['credit','Credit cards'],['debt','Loans & other debt']];
 const isDebt=t=>t==='credit'||t==='debt';
 const r2=n=>Math.round((n+Number.EPSILON)*100)/100;
@@ -148,7 +149,7 @@ function render(){
     const sub=r2(xs.reduce((s,a)=>s+a.value,0));
     return `<div class="group"><div class="gh"><span>${label}</span><span>${fmt(sub)}</span></div><div class="rows">${xs.length?xs.map(a=>`<div class="row" data-id="${a.id}"><div><div class="n">${esc(a.name)}</div><div class="s">${esc(a.inst||'Manual')}${a.updated?' · '+a.updated.slice(5).replace('-','/'):''}</div></div><div class="v ${a.value<0?'neg':''}">${fmt(a.value)}</div></div>`).join(''):'<div class="none">Nothing here yet</div>'}</div></div>`}).join('');
   document.querySelectorAll('.row').forEach(r=>r.onclick=()=>editSheet(r.dataset.id));
-  $('foot').textContent=S.lastBackup?'Last backup: '+new Date(S.lastBackup).toLocaleDateString():'Data is stored only on this device. Export a backup in ⚙︎.';
+  $('foot').textContent=(S.lastBackup?'Last backup: '+new Date(S.lastBackup).toLocaleDateString():'Data is stored only on this device. Export a backup in ⚙︎.')+'  ·  App v'+APP_VERSION;
 }
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 
