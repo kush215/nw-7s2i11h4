@@ -77,7 +77,7 @@ input,select{width:100%;background:var(--bg);color:var(--text);border:1px solid 
 
 <script>
 const KEY='networth.v1';
-const APP_VERSION='2.1';
+const APP_VERSION='2.2';
 const TYPES=[['cash','Cash'],['investment','Investments'],['asset','Real assets'],['other','Other assets'],['credit','Credit cards'],['debt','Loans & other debt']];
 const isDebt=t=>t==='credit'||t==='debt';
 const r2=n=>Math.round((n+Number.EPSILON)*100)/100;
@@ -88,17 +88,17 @@ let S=load(); let range='6M';
 
 function load(){
   try{const s=JSON.parse(localStorage.getItem(KEY));if(s&&s.accounts){migrate(s);return s}}catch(e){}
-  return {v:2,hide:false,lastBackup:null,snaps:{},accounts:[
-    {id:uid(),name:'Brokerage',inst:'Charles Schwab',type:'investment',value:0,updated:null},
-    {id:uid(),name:'Checking',inst:'Chase',type:'cash',value:0,updated:null},
-    {id:uid(),name:'Savings',inst:'Chase',type:'cash',value:0,updated:null}]};
+  return {v:3,hide:false,lastBackup:null,snaps:{},accounts:[]};
 }
 function migrate(s){
-  if(s.v>=2)return;
-  // v2: liabilities are stored as negative numbers
-  s.accounts.forEach(a=>{if(isDebt(a.type)&&a.value>0)a.value=-a.value});
-  Object.values(s.snaps||{}).forEach(sn=>{if(!sn.by)return;s.accounts.forEach(a=>{if(isDebt(a.type)&&sn.by[a.id]>0)sn.by[a.id]=-sn.by[a.id]})});
-  s.v=2;localStorage.setItem(KEY,JSON.stringify(s));
+  if(s.v>=3)return;
+  if(!(s.v>=2)){ // v2: liabilities are stored as negative numbers
+    s.accounts.forEach(a=>{if(isDebt(a.type)&&a.value>0)a.value=-a.value});
+    Object.values(s.snaps||{}).forEach(sn=>{if(!sn.by)return;s.accounts.forEach(a=>{if(isDebt(a.type)&&sn.by[a.id]>0)sn.by[a.id]=-sn.by[a.id]})});
+  }
+  // v3: drop the untouched $0 starter accounts (never edited, so never dated)
+  s.accounts=s.accounts.filter(a=>!(a.value===0&&!a.updated));
+  s.v=3;localStorage.setItem(KEY,JSON.stringify(s));
 }
 function save(){localStorage.setItem(KEY,JSON.stringify(S))}
 function totals(by){let a=0,l=0;for(const x of S.accounts){const v=by?(by[x.id]||0):x.value;isDebt(x.type)?l-=v:a+=v}a=r2(a);l=r2(l);return{a,l,nw:r2(a-l)}}
@@ -147,7 +147,7 @@ function render(){
   $('groups').innerHTML=TYPES.map(([k,label])=>{
     const xs=S.accounts.filter(a=>a.type===k);if(!xs.length&&k!=='cash'&&k!=='investment'&&k!=='credit')return'';
     const sub=r2(xs.reduce((s,a)=>s+a.value,0));
-    return `<div class="group"><div class="gh"><span>${label}</span><span>${fmt(sub)}</span></div><div class="rows">${xs.length?xs.map(a=>`<div class="row" data-id="${a.id}"><div><div class="n">${esc(a.name)}</div><div class="s">${esc(a.inst||'Manual')}${a.updated?' · '+a.updated.slice(5).replace('-','/'):''}</div></div><div class="v ${a.value<0?'neg':''}">${fmt(a.value)}</div></div>`).join(''):'<div class="none">Nothing here yet</div>'}</div></div>`}).join('');
+    return `<div class="group"><div class="gh"><span>${label}</span><span>${fmt(sub)}</span></div><div class="rows">${xs.length?xs.map(a=>`<div class="row" data-id="${a.id}"><div><div class="n">${esc(a.name)}</div><div class="s">${esc(a.inst||'Manual')}${a.updated?' · '+a.updated.slice(5).replace('-','/'):''}</div></div><div class="v ${a.value<0?'neg':''}">${fmt(a.value)}</div></div>`).join(''):'<div class="none">'+(S.accounts.length?'Nothing here yet':'Tap + Account to add your first one')+'</div>'}</div></div>`}).join('');
   document.querySelectorAll('.row').forEach(r=>r.onclick=()=>editSheet(r.dataset.id));
   $('foot').textContent=(S.lastBackup?'Last backup: '+new Date(S.lastBackup).toLocaleDateString():'Data is stored only on this device. Export a backup in ⚙︎.')+'  ·  App v'+APP_VERSION;
 }
